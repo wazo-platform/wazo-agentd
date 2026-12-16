@@ -7,10 +7,12 @@ from hamcrest import (
     all_of,
     assert_that,
     calling,
+    empty,
     has_entries,
     has_items,
     has_properties,
     is_,
+    is_not,
     matches_regexp,
 )
 from wazo_agentd_client.error import (
@@ -74,6 +76,37 @@ class TestAgents(BaseIntegrationTest):
 
         status = self.agentd.agents.get_agent_status(agent['id'])
         assert_that(status.logged, is_(False))
+
+    @fixtures.user_line_extension(exten='1001', context='default')
+    @fixtures.agent()
+    def test_login_logoff_when_blf_command_output_empty(
+        self, user_line_extension, agent
+    ) -> None:
+        self.amid.reset()
+        self.amid.set_command([])
+        self.addCleanup(self.amid.set_command, ['Success'])
+
+        with associations.user_agent(
+            self.database, user_line_extension['user_id'], agent['id']
+        ):
+            self.agentd.agents.login_agent(
+                agent['id'],
+                user_line_extension['exten'],
+                user_line_extension['context'],
+            )
+            status = self.agentd.agents.get_agent_status(agent['id'])
+            assert_that(status.logged, is_(True))
+
+            self.agentd.agents.logoff_agent(agent['id'])
+            status = self.agentd.agents.get_agent_status(agent['id'])
+            assert_that(status.logged, is_(False))
+
+        command_requests = [
+            request
+            for request in self.amid.get_requests()['requests']
+            if request['path'].endswith('action/Command')
+        ]
+        assert_that(command_requests, is_not(empty()))
 
     @fixtures.user_line_extension(exten='1001', context='default', name_line='abcdef')
     @fixtures.user_line_extension(exten='1002', context='default', name_line='ghijkl')

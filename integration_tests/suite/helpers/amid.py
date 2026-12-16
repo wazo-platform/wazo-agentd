@@ -40,6 +40,11 @@ class AmidClient:
         body = {'response': 'UserEvent', 'content': []}
         requests.post(url, json=body)
 
+    def set_command(self, response_lines):
+        url = self.url('_set_response_action')
+        body = {'response': 'Command', 'content': {'response': response_lines}}
+        requests.post(url, json=body)
+
     def get_requests(self):
         url = self.url('_requests')
         response = requests.get(url)
